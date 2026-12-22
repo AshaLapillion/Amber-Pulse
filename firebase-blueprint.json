@@ -1,0 +1,313 @@
+{
+  "entities": {
+    "UserAccount": {
+      "title": "UserAccount",
+      "description": "Private master account linked to Google Auth, tracking active character lock, VIP status, and rules acceptance.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128 },
+        "email": { "type": "string", "format": "email", "maxLength": 200 },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "activeCharacterId": { "type": "string", "maxLength": 128 },
+        "isFounder": { "type": "boolean" },
+        "isVip": { "type": "boolean" },
+        "vipPermanentFree": { "type": "boolean" },
+        "rulesAccepted": { "type": "boolean" },
+        "lastAdminLoginDateKey": { "type": "string", "maxLength": 20 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "displayName", "isFounder", "isVip", "vipPermanentFree", "rulesAccepted", "createdAt", "updatedAt"]
+    },
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Trusted admin role registry granting Park Operations Director and moderation privileges.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128 },
+        "title": { "type": "string", "maxLength": 80 },
+        "grantedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "title", "grantedAt"]
+    },
+    "Character": {
+      "title": "Character",
+      "description": "Isolated human character sub-account under a master account with its own wallet, bank, XP, division, jobs, clubs, and stable.",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string", "maxLength": 128 },
+        "name": { "type": "string", "minLength": 2, "maxLength": 60 },
+        "avatarUrl": { "type": "string", "maxLength": 400 },
+        "age": { "type": "integer" },
+        "birthday": { "type": "string", "maxLength": 30 },
+        "academicYear": { "type": "integer" },
+        "xp": { "type": "integer" },
+        "level": { "type": "integer" },
+        "wallet": { "type": "number" },
+        "bankBalance": { "type": "number" },
+        "bankInterestRate": { "type": "number" },
+        "lastLoginWeekKey": { "type": "string", "maxLength": 20 },
+        "lastLoginDateKey": { "type": "string", "maxLength": 20 },
+        "lastAllowanceWeekKey": { "type": "string", "maxLength": 20 },
+        "lastDailyCheckInDateKey": { "type": "string", "maxLength": 20 },
+        "lastInterestWeekKey": { "type": "string", "maxLength": 20 },
+        "divisionId": { "type": "string", "enum": ["veridian_genetics", "canopy_rangers", "lagoon_maritime", "basalt_engineering", "chronicle_scholars"] },
+        "location": { "type": "string", "maxLength": 80 },
+        "equippedDinoMount": { "type": "string", "maxLength": 80 },
+        "statusItem": { "type": "string", "maxLength": 60 },
+        "vipDisplay": { "type": "boolean" },
+        "bio": { "type": "string", "maxLength": 1500 },
+        "backstory": { "type": "string", "maxLength": 2500 },
+        "idCardNote": { "type": "string", "maxLength": 400 },
+        "referencesNote": { "type": "string", "maxLength": 600 },
+        "familyNote": { "type": "string", "maxLength": 600 },
+        "houseName": { "type": "string", "maxLength": 80 },
+        "jobSlots": { "type": "array" },
+        "clubIds": { "type": "array" },
+        "inventory": { "type": "array" },
+        "storyLog": { "type": "array" },
+        "dinosaurStable": { "type": "array" },
+        "certificates": { "type": "array" },
+        "dailyFishCount": { "type": "integer" },
+        "weeklyHintCount": { "type": "integer" },
+        "primaryRoleColor": { "type": "string", "maxLength": 16 },
+        "hasOfficialJob": { "type": "boolean" },
+        "muted": { "type": "boolean" },
+        "warningsCount": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerUid", "name", "age", "academicYear", "xp", "level", "wallet", "bankBalance", "bankInterestRate", "divisionId", "location", "createdAt", "updatedAt"]
+    },
+    "Transaction": {
+      "title": "Transaction",
+      "description": "Immutable wallet and Island Bank ledger entry scoped to a single character.",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string", "maxLength": 128 },
+        "characterId": { "type": "string", "maxLength": 128 },
+        "kind": { "type": "string", "enum": ["allowance", "daily_checkin", "deposit", "withdraw", "interest", "profile_edit_fee", "job_salary", "bonus", "adjustment"] },
+        "amount": { "type": "number" },
+        "note": { "type": "string", "maxLength": 200 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerUid", "characterId", "kind", "amount", "note", "createdAt"]
+    },
+    "Relationship": {
+      "title": "Relationship",
+      "description": "Mutual character relationship request (partner, family, rival, best friend) requiring target approval.",
+      "type": "object",
+      "properties": {
+        "fromCharId": { "type": "string", "maxLength": 128 },
+        "fromOwnerUid": { "type": "string", "maxLength": 128 },
+        "fromName": { "type": "string", "maxLength": 60 },
+        "toCharId": { "type": "string", "maxLength": 128 },
+        "toOwnerUid": { "type": "string", "maxLength": 128 },
+        "toName": { "type": "string", "maxLength": 60 },
+        "relationType": { "type": "string", "enum": ["partner", "family", "rival", "best_friend"] },
+        "note": { "type": "string", "maxLength": 240 },
+        "status": { "type": "string", "enum": ["pending", "approved", "rejected"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["fromCharId", "fromOwnerUid", "fromName", "toCharId", "toOwnerUid", "toName", "relationType", "status", "createdAt", "updatedAt"]
+    },
+    "JobRole": {
+      "title": "JobRole",
+      "description": "Official site job role definition; admin-created future roles are capped at $100/week.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 2, "maxLength": 60 },
+        "description": { "type": "string", "maxLength": 400 },
+        "weeklyPay": { "type": "number" },
+        "monthlyPay": { "type": "number" },
+        "payLabel": { "type": "string", "maxLength": 60 },
+        "colorHex": { "type": "string", "maxLength": 16 },
+        "isCoreRole": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "description", "weeklyPay", "monthlyPay", "payLabel", "colorHex", "isCoreRole", "createdAt"]
+    },
+    "JobApplication": {
+      "title": "JobApplication",
+      "description": "Application submitted by an active character for one of their 3 official site job slots.",
+      "type": "object",
+      "properties": {
+        "characterId": { "type": "string", "maxLength": 128 },
+        "ownerUid": { "type": "string", "maxLength": 128 },
+        "characterName": { "type": "string", "maxLength": 60 },
+        "roleId": { "type": "string", "maxLength": 128 },
+        "roleName": { "type": "string", "maxLength": 60 },
+        "pitch": { "type": "string", "maxLength": 600 },
+        "status": { "type": "string", "enum": ["pending", "approved", "rejected", "resigned"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["characterId", "ownerUid", "characterName", "roleId", "roleName", "pitch", "status", "createdAt", "updatedAt"]
+    },
+    "Club": {
+      "title": "Club",
+      "description": "Player-proposed club with custom hex color; requires admin approval before launch.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 2, "maxLength": 60 },
+        "description": { "type": "string", "maxLength": 500 },
+        "hexColor": { "type": "string", "maxLength": 16 },
+        "founderCharId": { "type": "string", "maxLength": 128 },
+        "founderOwnerUid": { "type": "string", "maxLength": 128 },
+        "founderName": { "type": "string", "maxLength": 60 },
+        "status": { "type": "string", "enum": ["pending", "approved", "rejected"] },
+        "memberCount": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "description", "hexColor", "founderCharId", "founderOwnerUid", "founderName", "status", "memberCount", "createdAt", "updatedAt"]
+    },
+    "ClubMembership": {
+      "title": "ClubMembership",
+      "description": "Join record linking a character sub-account to an approved club.",
+      "type": "object",
+      "properties": {
+        "clubId": { "type": "string", "maxLength": 128 },
+        "characterId": { "type": "string", "maxLength": 128 },
+        "ownerUid": { "type": "string", "maxLength": 128 },
+        "characterName": { "type": "string", "maxLength": 60 },
+        "clubName": { "type": "string", "maxLength": 60 },
+        "hexColor": { "type": "string", "maxLength": 16 },
+        "joinedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["clubId", "characterId", "ownerUid", "characterName", "clubName", "hexColor", "joinedAt"]
+    },
+    "NewsArticle": {
+      "title": "NewsArticle",
+      "description": "The Nublar Chronicle bulletin or Park Journalist monthly article.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 3, "maxLength": 120 },
+        "summary": { "type": "string", "maxLength": 1600 },
+        "category": { "type": "string", "enum": ["bulletin", "journalist_article", "term_update", "event"] },
+        "authorCharId": { "type": "string", "maxLength": 128 },
+        "authorOwnerUid": { "type": "string", "maxLength": 128 },
+        "authorName": { "type": "string", "maxLength": 60 },
+        "authorRoleColor": { "type": "string", "maxLength": 16 },
+        "monthKey": { "type": "string", "maxLength": 12 },
+        "published": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "summary", "category", "authorCharId", "authorOwnerUid", "authorName", "monthKey", "published", "createdAt"]
+    },
+    "SiteMessage": {
+      "title": "SiteMessage",
+      "description": "In-site Email tab message for notices, absence explanations, warnings, and character mail.",
+      "type": "object",
+      "properties": {
+        "fromCharId": { "type": "string", "maxLength": 128 },
+        "fromOwnerUid": { "type": "string", "maxLength": 128 },
+        "fromName": { "type": "string", "maxLength": 60 },
+        "toCharId": { "type": "string", "maxLength": 128 },
+        "toOwnerUid": { "type": "string", "maxLength": 128 },
+        "toName": { "type": "string", "maxLength": 60 },
+        "subject": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "body": { "type": "string", "minLength": 1, "maxLength": 2000 },
+        "kind": { "type": "string", "enum": ["mail", "probation_notice", "admin_absence", "mod_warning", "mention"] },
+        "sourceType": { "type": "string", "enum": ["global_chat", "division_chat", "location_chat", "rp_topic"] },
+        "sourceLabel": { "type": "string", "maxLength": 120 },
+        "jumpZoneId": { "type": "string", "maxLength": 80 },
+        "jumpTopicId": { "type": "string", "maxLength": 128 },
+        "jumpMessageId": { "type": "string", "maxLength": 128 },
+        "istTimestamp": { "type": "string", "maxLength": 60 },
+        "read": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["fromCharId", "fromOwnerUid", "fromName", "toCharId", "toOwnerUid", "toName", "subject", "body", "kind", "read", "createdAt"]
+    },
+    "DivisionMessage": {
+      "title": "DivisionMessage",
+      "description": "Private lounge message scoped strictly to one of the 5 Park Divisions.",
+      "type": "object",
+      "properties": {
+        "divisionId": { "type": "string", "enum": ["veridian_genetics", "canopy_rangers", "lagoon_maritime", "basalt_engineering", "chronicle_scholars"] },
+        "authorCharId": { "type": "string", "maxLength": 128 },
+        "authorOwnerUid": { "type": "string", "maxLength": 128 },
+        "authorName": { "type": "string", "maxLength": 60 },
+        "authorRoleColor": { "type": "string", "maxLength": 16 },
+        "body": { "type": "string", "minLength": 1, "maxLength": 1000 },
+        "flagged": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["divisionId", "authorCharId", "authorOwnerUid", "authorName", "body", "flagged", "createdAt"]
+    },
+    "CourseStatus": {
+      "title": "CourseStatus",
+      "description": "Course weekly lesson tracking used for main Instructor 1-week notice and probation rules.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "maxLength": 80 },
+        "code": { "type": "string", "maxLength": 20 },
+        "instructorCharId": { "type": "string", "maxLength": 128 },
+        "instructorOwnerUid": { "type": "string", "maxLength": 128 },
+        "instructorName": { "type": "string", "maxLength": 60 },
+        "currentTermWeek": { "type": "integer" },
+        "lastPostedWeek": { "type": "integer" },
+        "noticeSentAt": { "type": "string", "maxLength": 40 },
+        "status": { "type": "string", "enum": ["current", "notice_sent", "probation"] },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "code", "instructorCharId", "instructorOwnerUid", "instructorName", "currentTermWeek", "lastPostedWeek", "status", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{uid}": {
+      "schema": { "$ref": "#/entities/UserAccount" },
+      "description": "Private master account settings and active character pointer."
+    },
+    "/admins/{uid}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "Trusted admin role list."
+    },
+    "/characters/{characterId}": {
+      "schema": { "$ref": "#/entities/Character" },
+      "description": "Human character sub-accounts isolated by ownerUid."
+    },
+    "/characters/{characterId}/transactions/{txId}": {
+      "schema": { "$ref": "#/entities/Transaction" },
+      "description": "Wallet and bank ledger entries for a character."
+    },
+    "/relationships/{relId}": {
+      "schema": { "$ref": "#/entities/Relationship" },
+      "description": "Mutual relationship requests between characters."
+    },
+    "/jobRoles/{roleId}": {
+      "schema": { "$ref": "#/entities/JobRole" },
+      "description": "Official site job definitions."
+    },
+    "/jobApplications/{appId}": {
+      "schema": { "$ref": "#/entities/JobApplication" },
+      "description": "Applications for official site jobs."
+    },
+    "/clubs/{clubId}": {
+      "schema": { "$ref": "#/entities/Club" },
+      "description": "Club directory and pending approval queue."
+    },
+    "/clubMemberships/{membershipId}": {
+      "schema": { "$ref": "#/entities/ClubMembership" },
+      "description": "Character memberships in approved clubs."
+    },
+    "/news/{articleId}": {
+      "schema": { "$ref": "#/entities/NewsArticle" },
+      "description": "The Nublar Chronicle published news and journalist articles."
+    },
+    "/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/SiteMessage" },
+      "description": "In-site Email tab messages."
+    },
+    "/divisionMessages/{messageId}": {
+      "schema": { "$ref": "#/entities/DivisionMessage" },
+      "description": "Private Park Division lounge chat messages."
+    },
+    "/courses/{courseId}": {
+      "schema": { "$ref": "#/entities/CourseStatus" },
+      "description": "Course weekly posting tracker for Instructor probation rules."
+    }
+  }
+}

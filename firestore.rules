@@ -1,0 +1,708 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core primitives
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isFounderEmail() {
+      return isVerified() && (
+        request.auth.token.email == 'pignatoasha@gmail.com' ||
+        request.auth.token.email == 'pignatasha42@gmail.com'
+      );
+    }
+
+    function isAdmin() {
+      return isFounderEmail() || (
+        isVerified() &&
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidHex(val) {
+      return val is string && val.size() >= 4 && val.size() <= 9 && val.matches('^#[0-9a-fA-F]{3,8}$');
+    }
+
+    function isValidDivision(divId) {
+      return divId in [
+        'veridian_genetics',
+        'canopy_rangers',
+        'lagoon_maritime',
+        'basalt_engineering',
+        'chronicle_scholars'
+      ];
+    }
+
+    // Validation Blueprints
+    function isValidUserAccount(data, uid) {
+      return data.keys().hasAll([
+          'uid', 'email', 'displayName', 'isFounder', 'isVip',
+          'vipPermanentFree', 'rulesAccepted', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'uid', 'email', 'displayName', 'activeCharacterId',
+          'isFounder', 'isVip', 'vipPermanentFree', 'rulesAccepted',
+          'lastAdminLoginDateKey', 'createdAt', 'updatedAt'
+        ]) &&
+        data.uid is string && data.uid == uid && data.uid.size() <= 128 &&
+        data.email is string && data.email.size() <= 200 &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+        (!('activeCharacterId' in data) || (data.activeCharacterId is string && data.activeCharacterId.size() <= 128)) &&
+        data.isFounder is bool &&
+        data.isVip is bool &&
+        data.vipPermanentFree is bool &&
+        data.rulesAccepted is bool &&
+        (!('lastAdminLoginDateKey' in data) || (data.lastAdminLoginDateKey is string && data.lastAdminLoginDateKey.size() <= 20)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidAdminRecord(data, uid) {
+      return data.keys().hasAll(['uid', 'title', 'grantedAt']) &&
+        data.keys().hasOnly(['uid', 'title', 'grantedAt']) &&
+        data.uid is string && data.uid == uid && data.uid.size() <= 128 &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 80 &&
+        data.grantedAt is timestamp;
+    }
+
+    function isValidCharacter(data) {
+      return data.keys().hasAll([
+          'ownerUid', 'name', 'age', 'academicYear', 'xp', 'level',
+          'wallet', 'bankBalance', 'bankInterestRate', 'divisionId',
+          'location', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerUid', 'name', 'avatarUrl', 'age', 'birthday', 'academicYear',
+          'xp', 'level', 'wallet', 'bankBalance', 'bankInterestRate',
+          'lastLoginWeekKey', 'lastLoginDateKey', 'lastAllowanceWeekKey',
+          'lastDailyCheckInDateKey', 'lastInterestWeekKey',
+          'divisionId', 'location', 'equippedDinoMount', 'statusItem',
+          'vipDisplay', 'bio', 'backstory', 'idCardNote', 'referencesNote',
+          'familyNote', 'houseName', 'jobSlots', 'clubIds', 'inventory',
+          'storyLog', 'dinosaurStable', 'certificates', 'dailyFishCount',
+          'weeklyHintCount', 'primaryRoleColor', 'hasOfficialJob',
+          'muted', 'warningsCount', 'createdAt', 'updatedAt'
+        ]) &&
+        data.ownerUid is string && data.ownerUid.size() >= 1 && data.ownerUid.size() <= 128 &&
+        data.name is string && data.name.size() >= 2 && data.name.size() <= 60 &&
+        (!('avatarUrl' in data) || (data.avatarUrl is string && data.avatarUrl.size() <= 400)) &&
+        data.age is int && data.age >= 13 && data.age <= 120 &&
+        (!('birthday' in data) || (data.birthday is string && data.birthday.size() <= 30)) &&
+        data.academicYear is int && data.academicYear >= 1 && data.academicYear <= 20 &&
+        data.xp is int && data.xp >= 0 && data.xp <= 10000000 &&
+        data.level is int && data.level >= 1 && data.level <= 200 &&
+        data.wallet is number && data.wallet >= 0 && data.wallet <= 100000000 &&
+        data.bankBalance is number && data.bankBalance >= 0 && data.bankBalance <= 100000000 &&
+        data.bankInterestRate is number && data.bankInterestRate >= 10 && data.bankInterestRate <= 25 &&
+        (!('lastLoginWeekKey' in data) || (data.lastLoginWeekKey is string && data.lastLoginWeekKey.size() <= 20)) &&
+        (!('lastLoginDateKey' in data) || (data.lastLoginDateKey is string && data.lastLoginDateKey.size() <= 20)) &&
+        (!('lastAllowanceWeekKey' in data) || (data.lastAllowanceWeekKey is string && data.lastAllowanceWeekKey.size() <= 20)) &&
+        (!('lastDailyCheckInDateKey' in data) || (data.lastDailyCheckInDateKey is string && data.lastDailyCheckInDateKey.size() <= 20)) &&
+        (!('lastInterestWeekKey' in data) || (data.lastInterestWeekKey is string && data.lastInterestWeekKey.size() <= 20)) &&
+        isValidDivision(data.divisionId) &&
+        data.location is string && data.location.size() >= 1 && data.location.size() <= 80 &&
+        (!('equippedDinoMount' in data) || (data.equippedDinoMount is string && data.equippedDinoMount.size() <= 80)) &&
+        (!('statusItem' in data) || (data.statusItem is string && data.statusItem.size() <= 60)) &&
+        (!('vipDisplay' in data) || data.vipDisplay is bool) &&
+        (!('bio' in data) || (data.bio is string && data.bio.size() <= 1500)) &&
+        (!('backstory' in data) || (data.backstory is string && data.backstory.size() <= 2500)) &&
+        (!('idCardNote' in data) || (data.idCardNote is string && data.idCardNote.size() <= 400)) &&
+        (!('referencesNote' in data) || (data.referencesNote is string && data.referencesNote.size() <= 600)) &&
+        (!('familyNote' in data) || (data.familyNote is string && data.familyNote.size() <= 600)) &&
+        (!('houseName' in data) || (data.houseName is string && data.houseName.size() <= 80)) &&
+        (!('jobSlots' in data) || (data.jobSlots is list && data.jobSlots.size() <= 3)) &&
+        (!('clubIds' in data) || (data.clubIds is list && data.clubIds.size() <= 100)) &&
+        (!('inventory' in data) || (data.inventory is list && data.inventory.size() <= 100)) &&
+        (!('storyLog' in data) || (data.storyLog is list && data.storyLog.size() <= 100)) &&
+        (!('dinosaurStable' in data) || (data.dinosaurStable is list && data.dinosaurStable.size() <= 50)) &&
+        (!('certificates' in data) || (data.certificates is list && data.certificates.size() <= 50)) &&
+        (!('dailyFishCount' in data) || (data.dailyFishCount is int && data.dailyFishCount >= 0 && data.dailyFishCount <= 100)) &&
+        (!('weeklyHintCount' in data) || (data.weeklyHintCount is int && data.weeklyHintCount >= 0 && data.weeklyHintCount <= 100)) &&
+        (!('primaryRoleColor' in data) || (data.primaryRoleColor is string && data.primaryRoleColor.size() <= 16)) &&
+        (!('hasOfficialJob' in data) || data.hasOfficialJob is bool) &&
+        (!('muted' in data) || data.muted is bool) &&
+        (!('warningsCount' in data) || (data.warningsCount is int && data.warningsCount >= 0 && data.warningsCount <= 500)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidTransaction(data) {
+      return data.keys().hasAll(['ownerUid', 'characterId', 'kind', 'amount', 'note', 'createdAt']) &&
+        data.keys().hasOnly(['ownerUid', 'characterId', 'kind', 'amount', 'note', 'createdAt']) &&
+        data.ownerUid is string && data.ownerUid.size() <= 128 &&
+        data.characterId is string && data.characterId.size() <= 128 &&
+        data.kind in ['allowance', 'daily_checkin', 'deposit', 'withdraw', 'interest', 'profile_edit_fee', 'job_salary', 'bonus', 'adjustment'] &&
+        data.amount is number && data.amount >= -1000000 && data.amount <= 1000000 &&
+        data.note is string && data.note.size() >= 1 && data.note.size() <= 200 &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidRelationship(data) {
+      return data.keys().hasAll([
+          'fromCharId', 'fromOwnerUid', 'fromName', 'toCharId', 'toOwnerUid',
+          'toName', 'relationType', 'status', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'fromCharId', 'fromOwnerUid', 'fromName', 'toCharId', 'toOwnerUid',
+          'toName', 'relationType', 'note', 'status', 'createdAt', 'updatedAt'
+        ]) &&
+        data.fromCharId is string && data.fromCharId.size() <= 128 &&
+        data.fromOwnerUid is string && data.fromOwnerUid.size() <= 128 &&
+        data.fromName is string && data.fromName.size() <= 60 &&
+        data.toCharId is string && data.toCharId.size() <= 128 &&
+        data.toOwnerUid is string && data.toOwnerUid.size() <= 128 &&
+        data.toName is string && data.toName.size() <= 60 &&
+        data.relationType in ['partner', 'family', 'rival', 'best_friend'] &&
+        (!('note' in data) || (data.note is string && data.note.size() <= 240)) &&
+        data.status in ['pending', 'approved', 'rejected'] &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidJobRole(data) {
+      return data.keys().hasAll([
+          'name', 'description', 'weeklyPay', 'monthlyPay',
+          'payLabel', 'colorHex', 'isCoreRole', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'name', 'description', 'weeklyPay', 'monthlyPay',
+          'payLabel', 'colorHex', 'isCoreRole', 'createdAt'
+        ]) &&
+        data.name is string && data.name.size() >= 2 && data.name.size() <= 60 &&
+        data.description is string && data.description.size() >= 2 && data.description.size() <= 400 &&
+        data.weeklyPay is number && data.weeklyPay >= 0 && data.weeklyPay <= 200 &&
+        data.monthlyPay is number && data.monthlyPay >= 0 && data.monthlyPay <= 500 &&
+        data.payLabel is string && data.payLabel.size() <= 60 &&
+        isValidHex(data.colorHex) &&
+        data.isCoreRole is bool &&
+        (data.isCoreRole == true || data.weeklyPay <= 100) &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidJobApplication(data) {
+      return data.keys().hasAll([
+          'characterId', 'ownerUid', 'characterName', 'roleId',
+          'roleName', 'pitch', 'status', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'characterId', 'ownerUid', 'characterName', 'roleId',
+          'roleName', 'pitch', 'targetCourseId', 'targetCourseTitle', 'status', 'createdAt', 'updatedAt'
+        ]) &&
+        data.characterId is string && data.characterId.size() <= 128 &&
+        data.ownerUid is string && data.ownerUid.size() <= 128 &&
+        data.characterName is string && data.characterName.size() <= 60 &&
+        data.roleId is string && data.roleId.size() <= 128 &&
+        data.roleName is string && data.roleName.size() <= 60 &&
+        data.pitch is string && data.pitch.size() >= 5 && data.pitch.size() <= 600 &&
+        (!('targetCourseId' in data) || (data.targetCourseId is string && data.targetCourseId.size() <= 128)) &&
+        (!('targetCourseTitle' in data) || (data.targetCourseTitle is string && data.targetCourseTitle.size() <= 120)) &&
+        data.status in ['pending', 'approved', 'rejected', 'resigned'] &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidClub(data) {
+      return data.keys().hasAll([
+          'name', 'description', 'hexColor', 'founderCharId',
+          'founderOwnerUid', 'founderName', 'status', 'memberCount',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'name', 'description', 'hexColor', 'founderCharId',
+          'founderOwnerUid', 'founderName', 'status', 'memberCount',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.name is string && data.name.size() >= 2 && data.name.size() <= 60 &&
+        data.description is string && data.description.size() >= 5 && data.description.size() <= 500 &&
+        isValidHex(data.hexColor) &&
+        data.founderCharId is string && data.founderCharId.size() <= 128 &&
+        data.founderOwnerUid is string && data.founderOwnerUid.size() <= 128 &&
+        data.founderName is string && data.founderName.size() <= 60 &&
+        data.status in ['pending', 'approved', 'rejected'] &&
+        data.memberCount is int && data.memberCount >= 0 && data.memberCount <= 100000 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidClubMembership(data) {
+      return data.keys().hasAll([
+          'clubId', 'characterId', 'ownerUid', 'characterName',
+          'clubName', 'hexColor', 'joinedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'clubId', 'characterId', 'ownerUid', 'characterName',
+          'clubName', 'hexColor', 'joinedAt'
+        ]) &&
+        data.clubId is string && data.clubId.size() <= 128 &&
+        data.characterId is string && data.characterId.size() <= 128 &&
+        data.ownerUid is string && data.ownerUid.size() <= 128 &&
+        data.characterName is string && data.characterName.size() <= 60 &&
+        data.clubName is string && data.clubName.size() <= 60 &&
+        isValidHex(data.hexColor) &&
+        data.joinedAt is timestamp;
+    }
+
+    function isValidNewsArticle(data) {
+      return data.keys().hasAll([
+          'title', 'summary', 'category', 'authorCharId',
+          'authorOwnerUid', 'authorName', 'monthKey', 'published', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'title', 'summary', 'category', 'authorCharId',
+          'authorOwnerUid', 'authorName', 'authorRoleColor',
+          'monthKey', 'published', 'createdAt'
+        ]) &&
+        data.title is string && data.title.size() >= 3 && data.title.size() <= 120 &&
+        data.summary is string && data.summary.size() >= 5 && data.summary.size() <= 1600 &&
+        data.category in ['bulletin', 'journalist_article', 'term_update', 'event'] &&
+        data.authorCharId is string && data.authorCharId.size() <= 128 &&
+        data.authorOwnerUid is string && data.authorOwnerUid.size() <= 128 &&
+        data.authorName is string && data.authorName.size() <= 60 &&
+        (!('authorRoleColor' in data) || (data.authorRoleColor is string && data.authorRoleColor.size() <= 16)) &&
+        data.monthKey is string && data.monthKey.size() <= 12 &&
+        data.published is bool &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidSiteMessage(data) {
+      return data.keys().hasAll([
+          'fromCharId', 'fromOwnerUid', 'fromName', 'toCharId',
+          'toOwnerUid', 'toName', 'subject', 'body', 'kind', 'read', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'fromCharId', 'fromOwnerUid', 'fromName', 'toCharId',
+          'toOwnerUid', 'toName', 'subject', 'body', 'kind',
+          'sourceType', 'sourceLabel', 'jumpZoneId', 'jumpTopicId',
+          'jumpMessageId', 'istTimestamp', 'read', 'createdAt'
+        ]) &&
+        data.fromCharId is string && data.fromCharId.size() <= 128 &&
+        data.fromOwnerUid is string && data.fromOwnerUid.size() <= 128 &&
+        data.fromName is string && data.fromName.size() <= 60 &&
+        data.toCharId is string && data.toCharId.size() <= 128 &&
+        data.toOwnerUid is string && data.toOwnerUid.size() <= 128 &&
+        data.toName is string && data.toName.size() <= 60 &&
+        data.subject is string && data.subject.size() >= 2 && data.subject.size() <= 120 &&
+        data.body is string && data.body.size() >= 1 && data.body.size() <= 2000 &&
+        data.kind in ['mail', 'probation_notice', 'admin_absence', 'mod_warning', 'mention'] &&
+        (!('sourceType' in data) || data.sourceType in ['global_chat', 'division_chat', 'location_chat', 'rp_topic']) &&
+        (!('sourceLabel' in data) || (data.sourceLabel is string && data.sourceLabel.size() <= 120)) &&
+        (!('jumpZoneId' in data) || (data.jumpZoneId is string && data.jumpZoneId.size() <= 80)) &&
+        (!('jumpTopicId' in data) || (data.jumpTopicId is string && data.jumpTopicId.size() <= 128)) &&
+        (!('jumpMessageId' in data) || (data.jumpMessageId is string && data.jumpMessageId.size() <= 128)) &&
+        (!('istTimestamp' in data) || (data.istTimestamp is string && data.istTimestamp.size() <= 60)) &&
+        data.read is bool &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidDivisionMessage(data) {
+      return data.keys().hasAll([
+          'divisionId', 'authorCharId', 'authorOwnerUid',
+          'authorName', 'body', 'flagged', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'divisionId', 'authorCharId', 'authorOwnerUid',
+          'authorName', 'authorRoleColor', 'body', 'flagged', 'createdAt'
+        ]) &&
+        isValidDivision(data.divisionId) &&
+        data.authorCharId is string && data.authorCharId.size() <= 128 &&
+        data.authorOwnerUid is string && data.authorOwnerUid.size() <= 128 &&
+        data.authorName is string && data.authorName.size() <= 60 &&
+        (!('authorRoleColor' in data) || (data.authorRoleColor is string && data.authorRoleColor.size() <= 16)) &&
+        data.body is string && data.body.size() >= 1 && data.body.size() <= 1000 &&
+        data.flagged is bool &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidCourseStatus(data) {
+      return data.keys().hasAll([
+          'title', 'code', 'instructorCharId', 'instructorOwnerUid',
+          'instructorName', 'currentTermWeek', 'lastPostedWeek', 'status', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'title', 'code', 'instructorCharId', 'instructorOwnerUid',
+          'instructorName', 'currentTermWeek', 'lastPostedWeek',
+          'noticeSentAt', 'status', 'updatedAt'
+        ]) &&
+        data.title is string && data.title.size() >= 2 && data.title.size() <= 80 &&
+        data.code is string && data.code.size() >= 2 && data.code.size() <= 20 &&
+        data.instructorCharId is string && data.instructorCharId.size() <= 128 &&
+        data.instructorOwnerUid is string && data.instructorOwnerUid.size() <= 128 &&
+        data.instructorName is string && data.instructorName.size() <= 60 &&
+        data.currentTermWeek is int && data.currentTermWeek >= 1 && data.currentTermWeek <= 13 &&
+        data.lastPostedWeek is int && data.lastPostedWeek >= 0 && data.lastPostedWeek <= 13 &&
+        (!('noticeSentAt' in data) || (data.noticeSentAt is string && data.noticeSentAt.size() <= 40)) &&
+        data.status in ['current', 'notice_sent', 'probation'] &&
+        data.updatedAt is timestamp;
+    }
+
+    // 1. Private Master User Accounts (PII Isolated)
+    match /users/{uid} {
+      allow get: if isValidId(uid) && isVerified() && (request.auth.uid == uid || isAdmin());
+      allow list: if isAdmin() && resource.data.uid is string;
+      allow create: if isValidId(uid) && isVerified() &&
+        request.auth.uid == uid &&
+        isValidUserAccount(incoming(), uid) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        (
+          isFounderEmail() ||
+          (incoming().isFounder == false && incoming().vipPermanentFree == false && incoming().isVip == false)
+        );
+      allow update: if isValidId(uid) && isVerified() &&
+        isValidUserAccount(incoming(), uid) &&
+        incoming().uid == existing().uid &&
+        incoming().email == existing().email &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          isAdmin() ||
+          (
+            request.auth.uid == uid &&
+            incoming().isFounder == existing().isFounder &&
+            incoming().isVip == existing().isVip &&
+            incoming().vipPermanentFree == existing().vipPermanentFree &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'displayName', 'activeCharacterId', 'rulesAccepted', 'lastAdminLoginDateKey', 'updatedAt'
+            ])
+          )
+        );
+      allow delete: if false;
+    }
+
+    // 2. Trusted Admin Registry
+    match /admins/{uid} {
+      allow get: if isValidId(uid) && isVerified() && (request.auth.uid == uid || isAdmin());
+      allow list: if isAdmin() && resource.data.uid is string;
+      allow create, update: if isValidId(uid) && isAdmin() &&
+        isValidAdminRecord(incoming(), uid) &&
+        incoming().grantedAt == request.time;
+      allow delete: if isValidId(uid) && isAdmin() && uid != request.auth.uid;
+    }
+
+    // 3. Human Character Sub-Accounts
+    match /characters/{characterId} {
+      allow get: if isValidId(characterId) && isVerified();
+      allow list: if isVerified();
+      allow create: if isValidId(characterId) && isVerified() &&
+        isValidCharacter(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        (
+          isAdmin() ||
+          (
+            incoming().ownerUid == request.auth.uid &&
+            incoming().academicYear == 1 &&
+            incoming().level == 1 &&
+            incoming().xp == 0 &&
+            incoming().wallet <= 25 &&
+            incoming().bankBalance == 0 &&
+            incoming().bankInterestRate == 10 &&
+            (!('jobSlots' in incoming()) || incoming().jobSlots.size() == 0) &&
+            (!('hasOfficialJob' in incoming()) || incoming().hasOfficialJob == false) &&
+            (!('vipDisplay' in incoming()) || incoming().vipDisplay == false)
+          )
+        );
+      allow update: if isValidId(characterId) && isVerified() &&
+        isValidCharacter(incoming()) &&
+        incoming().ownerUid == existing().ownerUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          isAdmin() ||
+          (
+            existing().ownerUid == request.auth.uid &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'name', 'avatarUrl', 'age', 'birthday', 'academicYear',
+              'wallet', 'bankBalance', 'bankInterestRate',
+              'lastLoginWeekKey', 'lastLoginDateKey', 'lastAllowanceWeekKey',
+              'lastDailyCheckInDateKey', 'lastInterestWeekKey',
+              'location', 'equippedDinoMount', 'statusItem', 'vipDisplay',
+              'bio', 'backstory', 'idCardNote', 'referencesNote',
+              'familyNote', 'houseName', 'clubIds', 'storyLog', 'updatedAt'
+            ])
+          )
+        );
+      allow delete: if isValidId(characterId) && (isAdmin() || (isVerified() && existing().ownerUid == request.auth.uid));
+
+      // Character Wallet & Bank Transaction Ledger
+      match /transactions/{txId} {
+        allow get: if isValidId(characterId) && isValidId(txId) && isVerified() && (
+          isAdmin() ||
+          get(/databases/$(database)/documents/characters/$(characterId)).data.ownerUid == request.auth.uid
+        );
+        allow list: if isVerified() && (
+          isAdmin() ||
+          resource.data.ownerUid == request.auth.uid
+        );
+        allow create: if isValidId(characterId) && isValidId(txId) && isVerified() &&
+          isValidTransaction(incoming()) &&
+          incoming().characterId == characterId &&
+          incoming().createdAt == request.time &&
+          (
+            isAdmin() ||
+            (
+              incoming().ownerUid == request.auth.uid &&
+              get(/databases/$(database)/documents/characters/$(characterId)).data.ownerUid == request.auth.uid &&
+              incoming().kind in ['allowance', 'daily_checkin', 'deposit', 'withdraw', 'interest', 'profile_edit_fee']
+            )
+          );
+        allow update, delete: if false;
+      }
+    }
+
+    // 4. Mutual Relationship Requests
+    match /relationships/{relId} {
+      allow get: if isValidId(relId) && isVerified();
+      allow list: if isVerified() && resource.data.status in ['pending', 'approved', 'rejected'];
+      allow create: if isValidId(relId) && isVerified() &&
+        isValidRelationship(incoming()) &&
+        incoming().fromOwnerUid == request.auth.uid &&
+        incoming().fromCharId != incoming().toCharId &&
+        incoming().status == 'pending' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        exists(/databases/$(database)/documents/characters/$(incoming().fromCharId)) &&
+        exists(/databases/$(database)/documents/characters/$(incoming().toCharId));
+      allow update: if isValidId(relId) && isVerified() &&
+        isValidRelationship(incoming()) &&
+        incoming().fromCharId == existing().fromCharId &&
+        incoming().fromOwnerUid == existing().fromOwnerUid &&
+        incoming().toCharId == existing().toCharId &&
+        incoming().toOwnerUid == existing().toOwnerUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          isAdmin() ||
+          (
+            existing().toOwnerUid == request.auth.uid &&
+            existing().status == 'pending' &&
+            incoming().status in ['approved', 'rejected'] &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+          )
+        );
+      allow delete: if isValidId(relId) && isVerified() && (
+        isAdmin() || existing().fromOwnerUid == request.auth.uid || existing().toOwnerUid == request.auth.uid
+      );
+    }
+
+    // 5. Official Site Job Roles
+    match /jobRoles/{roleId} {
+      allow get: if isValidId(roleId);
+      allow list: if isVerified();
+      allow create: if isValidId(roleId) && isAdmin() &&
+        isValidJobRole(incoming()) &&
+        incoming().createdAt == request.time;
+      allow update: if isValidId(roleId) && isAdmin() &&
+        isValidJobRole(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'name', 'description', 'weeklyPay', 'monthlyPay', 'payLabel', 'colorHex'
+        ]);
+      allow delete: if isValidId(roleId) && isAdmin() && existing().isCoreRole == false;
+    }
+
+    // 6. Job Board Applications
+    match /jobApplications/{appId} {
+      allow get: if isValidId(appId) && isVerified() && (
+        isAdmin() || existing().ownerUid == request.auth.uid
+      );
+      allow list: if isVerified() && (
+        isAdmin() || resource.data.ownerUid == request.auth.uid
+      );
+      allow create: if isValidId(appId) && isVerified() &&
+        isValidJobApplication(incoming()) &&
+        incoming().ownerUid == request.auth.uid &&
+        incoming().status == 'pending' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        exists(/databases/$(database)/documents/characters/$(incoming().characterId)) &&
+        exists(/databases/$(database)/documents/jobRoles/$(incoming().roleId));
+      allow update: if isValidId(appId) && isVerified() &&
+        isValidJobApplication(incoming()) &&
+        incoming().characterId == existing().characterId &&
+        incoming().ownerUid == existing().ownerUid &&
+        incoming().roleId == existing().roleId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          isAdmin() ||
+          (
+            existing().ownerUid == request.auth.uid &&
+            existing().status in ['pending', 'approved'] &&
+            incoming().status == 'resigned' &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+          )
+        );
+      allow delete: if isValidId(appId) && isAdmin();
+    }
+
+    // 7. Clubs & Admin Approval Queue
+    match /clubs/{clubId} {
+      allow get: if isValidId(clubId) && isVerified();
+      allow list: if isVerified() && (
+        isAdmin() ||
+        resource.data.status == 'approved' ||
+        resource.data.founderOwnerUid == request.auth.uid
+      );
+      allow create: if isValidId(clubId) && isVerified() &&
+        isValidClub(incoming()) &&
+        incoming().founderOwnerUid == request.auth.uid &&
+        incoming().memberCount == 0 &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        (isAdmin() || incoming().status == 'pending');
+      allow update: if isValidId(clubId) && isVerified() &&
+        isValidClub(incoming()) &&
+        incoming().founderCharId == existing().founderCharId &&
+        incoming().founderOwnerUid == existing().founderOwnerUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          isAdmin() ||
+          (
+            existing().status == 'approved' &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['memberCount', 'updatedAt']) &&
+            (incoming().memberCount == existing().memberCount + 1 || incoming().memberCount == existing().memberCount - 1)
+          )
+        );
+      allow delete: if isValidId(clubId) && isAdmin();
+    }
+
+    // 8. Club Memberships
+    match /clubMemberships/{membershipId} {
+      allow get: if isValidId(membershipId) && isVerified();
+      allow list: if isVerified() && resource.data.clubId is string;
+      allow create: if isValidId(membershipId) && isVerified() &&
+        isValidClubMembership(incoming()) &&
+        incoming().ownerUid == request.auth.uid &&
+        incoming().joinedAt == request.time &&
+        exists(/databases/$(database)/documents/clubs/$(incoming().clubId)) &&
+        get(/databases/$(database)/documents/clubs/$(incoming().clubId)).data.status == 'approved';
+      allow delete: if isValidId(membershipId) && isVerified() && (
+        isAdmin() || existing().ownerUid == request.auth.uid
+      );
+    }
+
+    // 9. Chronicle News Board (Published news readable on Landing Page)
+    match /news/{articleId} {
+      allow get: if isValidId(articleId) && (resource.data.published == true || isAdmin());
+      allow list: if resource.data.published == true || isAdmin();
+      allow create: if isValidId(articleId) && isVerified() &&
+        isValidNewsArticle(incoming()) &&
+        incoming().authorOwnerUid == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        (
+          isAdmin() ||
+          (incoming().category == 'journalist_article' && incoming().published == true)
+        );
+      allow update: if isValidId(articleId) && isAdmin() &&
+        isValidNewsArticle(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['title', 'summary', 'category', 'published']);
+      allow delete: if isValidId(articleId) && isAdmin();
+    }
+
+    // 10. In-Site Email Tab
+    match /messages/{messageId} {
+      allow get: if isValidId(messageId) && isVerified() && (
+        isAdmin() ||
+        existing().fromOwnerUid == request.auth.uid ||
+        existing().toOwnerUid == request.auth.uid
+      );
+      allow list: if isVerified() && (
+        isAdmin() ||
+        resource.data.toOwnerUid == request.auth.uid ||
+        resource.data.fromOwnerUid == request.auth.uid
+      );
+      allow create: if isValidId(messageId) && isVerified() &&
+        isValidSiteMessage(incoming()) &&
+        incoming().fromOwnerUid == request.auth.uid &&
+        incoming().read == false &&
+        incoming().createdAt == request.time &&
+        (
+          isAdmin() ||
+          incoming().kind in ['mail', 'admin_absence', 'mention']
+        );
+      allow update: if isValidId(messageId) && isVerified() &&
+        isValidSiteMessage(incoming()) &&
+        incoming().fromOwnerUid == existing().fromOwnerUid &&
+        incoming().toOwnerUid == existing().toOwnerUid &&
+        incoming().createdAt == existing().createdAt &&
+        (
+          isAdmin() ||
+          (
+            existing().toOwnerUid == request.auth.uid &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['read'])
+          )
+        );
+      allow delete: if isValidId(messageId) && isVerified() && (
+        isAdmin() || existing().toOwnerUid == request.auth.uid || existing().fromOwnerUid == request.auth.uid
+      );
+    }
+
+    // 11. Private Park Division Lounges
+    match /divisionMessages/{messageId} {
+      allow get: if isValidId(messageId) && isVerified();
+      allow list: if isVerified();
+      allow create: if isValidId(messageId) && isVerified() &&
+        isValidDivisionMessage(incoming()) &&
+        incoming().authorOwnerUid == request.auth.uid &&
+        incoming().flagged == false &&
+        incoming().createdAt == request.time &&
+        exists(/databases/$(database)/documents/characters/$(incoming().authorCharId)) &&
+        get(/databases/$(database)/documents/characters/$(incoming().authorCharId)).data.divisionId == incoming().divisionId &&
+        get(/databases/$(database)/documents/characters/$(incoming().authorCharId)).data.ownerUid == request.auth.uid;
+      allow update: if isValidId(messageId) && isVerified() &&
+        isValidDivisionMessage(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        (
+          isAdmin() ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['flagged'])
+        );
+      allow delete: if isValidId(messageId) && isAdmin();
+    }
+
+    // 12. Course Weekly Lesson Tracking (Instructor Probation)
+    match /courses/{courseId} {
+      allow get: if isValidId(courseId) && isVerified();
+      allow list: if isVerified();
+      allow create: if isValidId(courseId) && isAdmin() &&
+        isValidCourseStatus(incoming()) &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(courseId) && isVerified() &&
+        isValidCourseStatus(incoming()) &&
+        incoming().updatedAt == request.time &&
+        (
+          isAdmin() ||
+          (
+            existing().instructorOwnerUid == request.auth.uid &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['lastPostedWeek', 'status', 'noticeSentAt', 'updatedAt'])
+          )
+        );
+      allow delete: if isValidId(courseId) && isAdmin();
+    }
+  }
+}

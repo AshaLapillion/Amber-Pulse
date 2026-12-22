@@ -1,0 +1,6 @@
+{
+  "name": "Amber Pulse: Mesozoic Horizon",
+  "description": "A text-driven prehistoric island roleplay community set on Isla Veridian with unlimited human character sub-accounts, Island Bank tiered interest, official site jobs, clubs, and division lounges.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
